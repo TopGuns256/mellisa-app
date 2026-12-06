@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1e2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mellisa</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root { --bg:#1e1e2e; --fg:#e6e6e6; --panel:#2a2a3c; --accent:#4f8cff; --size:16px; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: var(--size)/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+button, select, input, textarea {
+  font: inherit; color: var(--fg); background: var(--panel);
+  border: 1px solid #ffffff26; border-radius: 10px; padding: 10px 12px;
+}
+button { cursor: pointer; }
+button:hover, .tile:hover { background: var(--accent); color: #fff; }
+.primary { background: var(--accent); color: #fff; border-color: transparent; }
+input, textarea, select { min-width: 0; }
+textarea { width: 100%; min-height: 110px; resize: vertical; }
+h1, h2 { margin: 0; }
+h1 { font-size: 1.3em; }
+h2 { font-size: 1.1em; }
+ul { list-style: none; margin: 10px 0 0; padding: 0; }
+li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ffffff1a; }
+li span, li .grow { flex: 1; word-break: break-word; }
+.row { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+.grow { flex: 1; }
+.num { width: 5.5em; }
+.big { font-size: 2.2em; font-weight: 700; text-align: center; margin: 14px 0; }
+.muted { opacity: .7; }
+.x { padding: 6px 10px; font-size: .85em; }
+.done { text-decoration: line-through; opacity: .6; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grid button { padding: 14px 0; font-size: 1.1em; }
+
+#app { display: flex; height: 100%; }
+#side { width: 260px; flex: none; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+#brand { display: flex; align-items: center; gap: 10px; color: var(--accent); }
+#brand img { width: 40px; height: 40px; }
+#brand .gear { margin-left: auto; padding: 6px 10px; }
+#tiles { display: flex; flex-direction: column; gap: 6px; }
+.tile { text-align: left; }
+#main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 12px 12px 0; gap: 10px; }
+#charts { display: flex; gap: 8px; height: 34%; min-height: 170px; }
+#charts canvas { flex: 1; min-width: 0; height: 100%; background: var(--panel); border-radius: 12px; }
+#work { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-radius: 12px; padding: 12px; }
+#workbar { display: flex; align-items: center; gap: 10px; }
+#back { display: none; }
+#workbody { flex: 1; min-height: 0; overflow: auto; margin-top: 8px; display: flex; flex-direction: column; }
+#workbody > * { flex: none; }
+#workbody > .chat { flex: 1; min-height: 0; }
+.chat { display: flex; flex-direction: column; }
+.log { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.msg { padding: 8px 12px; border-radius: 12px; max-width: 85%; background: #ffffff1a; align-self: flex-start; white-space: pre-wrap; }
+.me { align-self: flex-end; background: var(--accent); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 12px; z-index: 9; max-width: 90%; }
+.card { background: #ffffff12; border-radius: 12px; padding: 14px; margin: 8px 0; }
+
+@media (max-width: 800px) {
+  #app { flex-direction: column; height: auto; min-height: 100%; }
+  #side { width: 100%; }
+  #tiles { display: grid; grid-template-columns: 1fr 1fr; }
+  #main { padding: 0 12px 12px; }
+  #charts { overflow-x: auto; height: 210px; }
+  #charts canvas { flex: none; width: 270px; }
+  #work { display: none; }
+  body.open #side, body.open #charts { display: none; }
+  body.open #work { display: flex; height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  body.open #back { display: inline-block; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div id="brand">
+      <img src="icon-192.png" alt="">
+      <h1 id="aiName">Mellisa</h1>
+      <button class="gear" id="gear">Settings</button>
+    </div>
+    <nav id="tiles"></nav>
+    <select id="more"></select>
+    <button id="editDash">Edit dashboard</button>
+  </aside>
+  <main id="main">
+    <section id="charts"><canvas id="c1"></canvas><canvas id="c2"></canvas><canvas id="c3"></canvas></section>
+    <section id="work">
+      <header id="workbar"><button id="back">&larr; Back</button><h2 id="workTitle"></h2></header>
+      <div id="workbody"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+'use strict';
+
+/* ---------- helpers ---------- */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('mel_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('mel_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const list = (k) => store.get(k, []);
+let chartTimer = null;
+const save = (k, v) => { store.set(k, v); clearTimeout(chartTimer); chartTimer = setTimeout(drawCharts, 120); };
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => ymd(new Date());
+const norm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const num = (v) => +(+v).toFixed(2);
+
+function toast(msg) {
+  const t = h('div', { class: 'toast' }, msg);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+/* ---------- config + theme ---------- */
+const THEMES = {
+  dark:   { bg: '#1e1e2e', fg: '#e6e6e6', panel: '#2a2a3c' },
+  light:  { bg: '#f3f3f3', fg: '#1a1a1a', panel: '#ffffff' },
+  hacker: { bg: '#000000', fg: '#00ff66', panel: '#0a1a0f' },
+  ocean:  { bg: '#0b2a3c', fg: '#d8f1ff', panel: '#12405a' },
+  rose:   { bg: '#2b1620', fg: '#ffe3ee', panel: '#44202f' }
+};
+const DEFAULTS = {
+  ai: 'Mellisa', user: '', theme: 'dark', accent: '#4f8cff', size: 16, voice: false,
+  pinned: ['chat', 'briefing', 'notes', 'todos', 'reminders', 'expenses', 'habits', 'timer']
+};
+let cfg = Object.assign({}, DEFAULTS, store.get('cfg', {}));
+const saveCfg = () => store.set('cfg', cfg);
+
+function applyTheme() {
+  const t = THEMES[cfg.theme] || THEMES.dark, r = document.documentElement.style;
+  r.setProperty('--bg', t.bg); r.setProperty('--fg', t.fg); r.setProperty('--panel', t.panel);
+  r.setProperty('--accent', cfg.accent); r.setProperty('--size', cfg.size + 'px');
+  $('meta[name=theme-color]').content = t.bg;
+  $('#aiName').textContent = cfg.ai;
+  document.title = cfg.ai;
+  buildTiles();
+  drawCharts();
+}
+
+/* ---------- voice, notifications ---------- */
+function speak(text) {
+  if (!cfg.voice || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch (e) {}
+}
+function listen(onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Speech input is not supported in this browser. Try Chrome on Android.'); return; }
+  const r = new SR();
+  r.lang = 'en-US';
+  r.interimResults = false;
+  r.onresult = (e) => onText(e.results[0][0].transcript);
+  r.onerror = (e) => toast('Microphone: ' + e.error);
+  try { r.start(); toast('Listening...'); } catch (e) {}
+}
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    const o = a.createOscillator();
+    o.connect(a.destination); o.frequency.value = 880; o.start();
+    setTimeout(() => { o.stop(); a.close(); }, 450);
+  } catch (e) {}
+}
+function notify(title, body) {
+  toast(title + ': ' + body);
+  speak(body);
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const opts = { body, icon: 'icon-192.png' };
+    const fallback = () => { try { new Notification(title, opts); } catch (e) {} };
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then((r) => r.showNotification(title, opts)).catch(fallback);
+    } else fallback();
+  }
+}
+
+/* ---------- chat brain ---------- */
+const JOKES = [
+  'Why do programmers prefer dark mode? Because light attracts bugs.',
+  'I would tell you a UDP joke, but you might not get it.',
+  "There are 10 kinds of people: those who understand binary and those who don't.",
+  'A SQL query walks into a bar, sees two tables and asks: can I join you?'
+];
+const REPLIES = [
+  [['hello', 'hi', 'hey'], ['Hello, {user}!', 'Hey {user}, good to hear from you.']],
+  [['how are you'], ['Running smoothly, thanks for asking.', 'All systems fine, {user}.']],
+  [['your name', 'who are you'], ["I'm {name}, your personal AI. Built by you."]],
+  [['thanks', 'thank you'], ['Anytime, {user}.', "You're welcome."]],
+  [['bye', 'goodbye'], ['See you soon, {user}!']]
+];
+const FALLBACKS = [
+  "I don't understand that yet. Say 'what can you do' for ideas.",
+  'Teach me more, I am still learning.',
+  "I can't answer that yet. A real AI brain will fix that."
+];
+const HELP = "Try: what time is it, what's the date, tell me a joke, add note <text>, add task <text>, read my notes, read my tasks, make a password.";
+const fill = (s) => s.replace('{user}', cfg.user || 'friend').replace('{name}', cfg.ai);
+
+function genPassword(n) {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*-_';
+  const buf = new Uint32Array(n);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (x) => chars[x % chars.length]).join('');
+}
+function after(t, prefixes) {
+  for (const p of prefixes) if (t.startsWith(p + ' ')) return t.slice(p.length).trim();
+  return null;
+}
+function commands(text) {
+  const t = norm(text), w = t.split(' ');
+  let x = after(t, ['add note', 'take a note', 'note']);
+  if (x) { save('notes', [...list('notes'), x]); return 'Saved note: ' + x; }
+  x = after(t, ['add task', 'add to do', 'add todo', 'new task']);
+  if (x) { save('todos', [...list('todos'), { t: x, done: false }]); return 'Added task: ' + x; }
+  if (t.includes('what can you do') || t === 'help') return HELP;
+  if (w.includes('time')) return 'It is ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (w.includes('date') || w.includes('today')) {
+    return 'Today is ' + new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  }
+  if (w.includes('joke')) return pick(JOKES);
+  if (w.includes('password')) return 'Try this: ' + genPassword(16);
+  if (w.includes('notes') && (w.includes('read') || w.includes('show') || w.includes('my'))) {
+    const n = list('notes');
+    return n.length ? 'Your notes: ' + n.slice(-5).join('; ') : 'You have no notes.';
+  }
+  if ((w.includes('tasks') || w.includes('todos')) && (w.includes('read') || w.includes('show') || w.includes('my'))) {
+    const n = list('todos').filter((i) => !i.done).map((i) => i.t);
+    return n.length ? 'Your tasks: ' + n.join('; ') : 'You have no open tasks.';
+  }
+  return null;
+}
+function reply(text) {
+  const q = norm(text);
+  if (!q) return { text: 'Say something and I will answer.', known: true };
+  const c = commands(text);
+  if (c) return { text: c, known: true };
+  const taught = store.get('taught', {});
+  if (taught[q]) return { text: taught[q], known: true };
+  for (const k of Object.keys(taught)) {
+    if (k.split(' ').length >= 2 && (' ' + q + ' ').includes(' ' + k + ' ')) return { text: taught[k], known: true };
+  }
+  const padded = ' ' + q + ' ';
+  for (const [keys, answers] of REPLIES) {
+    if (keys.some((k) => padded.includes(' ' + k + ' '))) return { text: fill(pick(answers)), known: true };
+  }
+  return { text: pick(FALLBACKS), known: false };
+}
+
+/* ---------- charts ---------- */
+function streak(dates) {
+  const s = new Set(dates);
+  const d = new Date();
+  if (!s.has(ymd(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (s.has(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function drawBars(cv, title, labels, values) {
+  const cs = getComputedStyle(document.documentElement);
+  const fg = cs.getPropertyValue('--fg').trim(), accent = cs.getPropertyValue('--accent').trim(), panel = cs.getPropertyValue('--panel').trim();
+  const w = cv.clientWidth, hgt = cv.clientHeight;
+  if (!w || !hgt) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = hgt * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.fillStyle = panel; g.fillRect(0, 0, w, hgt);
+  g.fillStyle = fg; g.font = 'bold 13px sans-serif'; g.textBaseline = 'top'; g.textAlign = 'left';
+  g.fillText(title, 10, 8);
+  const max = Math.max(0, ...values);
+  if (!max) { g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText('No data yet', w / 2, hgt / 2); return; }
+  const top = 40, bottom = hgt - 22, slot = (w - 20) / values.length, bw = Math.min(slot * 0.6, 56);
+  g.textAlign = 'center';
+  values.forEach((v, i) => {
+    const x = 10 + i * slot + (slot - bw) / 2, y = bottom - (bottom - top) * v / max;
+    g.fillStyle = accent; g.fillRect(x, y, bw, bottom - y);
+    g.fillStyle = fg; g.font = '11px sans-serif';
+    if (v > 0) { g.textBaseline = 'bottom'; g.fillText(String(num(v)), x + bw / 2, y - 2); }
+    g.textBaseline = 'top'; g.fillText(labels[i], x + bw / 2, bottom + 4);
+  });
+}
+function drawCharts() {
+  const days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d); }
+  const totals = Object.fromEntries(days.map((d) => [ymd(d), 0]));
+  for (const e of list('expenses')) if (e.d in totals) totals[e.d] += +e.a || 0;
+  const spend = Object.values(totals);
+  drawBars($('#c1'), `Spending, 14 days (${num(spend.reduce((a, b) => a + b, 0))})`, days.map((d) => String(d.getDate())), spend);
+
+  const hs = Object.entries(store.get('habits', {})).map(([n, d]) => [n, streak(d)]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  drawBars($('#c2'), 'Habit streaks (days)', hs.map((x) => x[0].slice(0, 6)), hs.map((x) => x[1]));
+
+  const counts = [['To-dos', list('todos').filter((i) => !i.done).length], ['Notes', list('notes').length],
+                  ['Remind', list('reminders').length], ['Cards', list('cards').length]];
+  drawBars($('#c3'), 'Open items', counts.map((c) => c[0]), counts.map((c) => c[1]));
+}
+
+/* ---------- features ---------- */
+function renderChat(el) {
+  let pending = null;
+  const log = h('div', { class: 'log' });
+  const input = h('input', { class: 'grow', placeholder: 'Type, or tap Mic...', autocomplete: 'off' });
+  const say = (who, text) => { log.append(h('div', { class: 'msg' + (who === 'me' ? ' me' : '') }, text)); log.scrollTop = log.scrollHeight; };
+  const bot = (text) => { say('bot', text); speak(text); };
+  const send = (text) => {
+    text = (typeof text === 'string' ? text : input.value).trim();
+    if (!text) return;
+    input.value = '';
+    say('me', text);
+    if (pending !== null) {
+      if (norm(text) === 'skip') bot('Okay, skipped.');
+      else { const t = store.get('taught', {}); t[norm(pending)] = text; save('taught', t); bot("Got it, I'll remember that."); }
+      pending = null;
+      return;
+    }
+    const r = reply(text);
+    bot(r.text);
+    if (!r.known) { pending = text; say('bot', 'Type the answer to teach me, or "skip".'); }
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  el.append(h('div', { class: 'chat' }, log,
+    h('div', { class: 'row' }, input, h('button', { onclick: () => listen(send) }, 'Mic'), h('button', { class: 'primary', onclick: () => send() }, 'Send'))));
+  say('bot', `Hello ${cfg.user || 'friend'}! Say "what can you do" for ideas.`);
+}
+
+function renderBriefing(el) {
+  const now = new Date();
+  const todos = list('todos').filter((i) => !i.done);
+  const rems = list('reminders');
+  const month = today().slice(0, 7);
+  const spent = list('expenses').filter((e) => e.d.startsWith(month)).reduce((a, e) => a + (+e.a || 0), 0);
+  el.append(
+    h('div', { class: 'card' }, h('h2', {}, `Good day, ${cfg.user || 'friend'}.`),
+      h('div', {}, now.toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ', ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))),
+    h('div', { class: 'card' }, h('h2', {}, `To-dos (${todos.length})`), h('ul', {}, todos.map((i) => h('li', {}, i.t)))),
+    h('div', { class: 'card' }, h('h2', {}, `Upcoming reminders (${rems.length})`),
+      h('ul', {}, rems.map((r) => h('li', {}, new Date(r.due).toLocaleString() + '  ' + r.text)))),
+    h('div', { class: 'card' }, h('h2', {}, 'Spent this month'), h('div', {}, String(num(spent)))));
+}
+
+function renderNotes(el) {
+  const input = h('input', { class: 'grow', placeholder: 'New note' });
+  const ul = h('ul');
+  const draw = () => ul.replaceChildren(...list('notes').map((n, i) =>
+    h('li', {}, h('span', {}, n), h('button', { class: 'x', onclick: () => { const a = list('notes'); a.splice(i, 1); save('notes', a); draw(); } }, 'Delete'))));
+  const add = () => { const v = input.value.trim(); if (!v) return; save('notes', [...list('notes'), v]); input.value = ''; draw(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  el.append(h('div', { class: 'row' }, input, h('button', { class: 'primary', onclick: add }, 'Add')), ul);
+  draw();
+}
+
+function renderTodos(el) {
+  const input = h('input', { class: 'grow', placeholder: 'New task' });
+  const ul = h('ul');
+  const draw = () => ul.replaceChildren(...list('todos').map((t, i) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = !!t.done;
+    box.addEventListener('change', () => { const a = list('todos'); a[i].done = box.checked; save('todos', a); draw(); });
+    return h('li', {}, box, h('span', { class: t.done ? 'done' : '' }, t.t),
+      h('button', { class: 'x', onclick: () => { const a = list('todos'); a.splice(i, 1); save('todos', a); draw(); } }, 'Delete'));
+  }));
+  const add = () => { const v = input.value.trim(); if (!v) return; save('todos', [...list('todos'), { t: v, done: false }]); input.value = ''; draw(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  el.append(h('div', { class: 'row' }, input, h('button', { class: 'primary', onclick: add }, 'Add')), ul);
+  draw();
+}
+
+function renderReminders(el) {
+  const mins = h('input', { type: 'number', min: 1, value: 10, class: 'num' });
+  const text = h('input', { class: 'grow', placeholder: 'Remind me about...' });
+  const ul = h('ul');
+  const draw = () => ul.replaceChildren(...list('reminders').map((r, i) =>
+    h('li', {}, h('span', {}, new Date(r.due).toLocaleString() + '  ' + r.text),
+      h('button', { class: 'x', onclick: () => { const a = list('reminders'); a.splice(i, 1); save('reminders', a); draw(); } }, 'Delete'))));
+  const add = () => {
+    const m = +mins.value;
+    if (!(m > 0)) return;
+    save('reminders', [...list('reminders'), { due: Date.now() + m * 60000, text: text.value.trim() || "Time's up" }]);
+    text.value = ''; draw();
+  };
+  const ask = () => {
+    if (!('Notification' in window)) { toast('Notifications are not supported here.'); return; }
+    Notification.requestPermission().then((p) => toast('Notifications: ' + p));
+  };
+  el.append(h('div', { class: 'row' }, 'In', mins, 'minutes'), h('div', { class: 'row' }, text, h('button', { class: 'primary', onclick: add }, 'Add')),
+    h('div', { class: 'row' }, h('button', { onclick: ask }, 'Enable notifications')),
+    h('div', { class: 'muted' }, 'Reminders ring while Mellisa is open on your phone.'), ul);
+  draw();
+}
+
+function renderExpenses(el) {
+  const amt = h('input', { type: 'number', step: 'any', placeholder: 'Amount', class: 'num' });
+  const what = h('input', { class: 'grow', placeholder: 'What for?' });
+  const total = h('div', { class: 'card' });
+  const ul = h('ul');
+  const draw = () => {
+    const all = list('expenses'), month = today().slice(0, 7);
+    total.textContent = 'This month: ' + num(all.filter((e) => e.d.startsWith(month)).reduce((a, e) => a + (+e.a || 0), 0));
+    ul.replaceChildren(...all.map((e, i) => [e, i]).reverse().map(([e, i]) =>
+      h('li', {}, h('span', {}, `${e.d}  ${num(e.a)}  ${e.w}`),
+        h('button', { class: 'x', onclick: () => { const a = list('expenses'); a.splice(i, 1); save('expenses', a); draw(); } }, 'Delete'))));
+  };
+  const add = () => {
+    const a = parseFloat(amt.value);
+    if (isNaN(a)) return;
+    save('expenses', [...list('expenses'), { d: today(), a, w: what.value.trim() || 'misc' }]);
+    amt.value = ''; what.value = ''; draw();
+  };
+  el.append(h('div', { class: 'row' }, amt, what, h('button', { class: 'primary', onclick: add }, 'Add')), total, ul);
+  draw();
+}
+
+function renderHabits(el) {
+  const input = h('input', { class: 'grow', placeholder: 'New habit' });
+  const ul = h('ul');
+  const draw = () => {
+    const hs = store.get('habits', {});
+    ul.replaceChildren(...Object.keys(hs).map((n) => {
+      const doneToday = hs[n].includes(today());
+      const b = h('button', { class: doneToday ? '' : 'primary', onclick: () => { if (!doneToday) { hs[n].push(today()); save('habits', hs); draw(); } } }, doneToday ? 'Done today' : 'Done');
+      return h('li', {}, h('span', {}, `${n}  (streak: ${streak(hs[n])})`), b,
+        h('button', { class: 'x', onclick: () => { delete hs[n]; save('habits', hs); draw(); } }, 'Delete'));
+    }));
+  };
+  const add = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    const hs = store.get('habits', {});
+    if (!hs[v]) hs[v] = [];
+    save('habits', hs); input.value = ''; draw();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  el.append(h('div', { class: 'row' }, input, h('button', { class: 'primary', onclick: add }, 'Add')), ul);
+  draw();
+}
+
+function renderCards(el) {
+  const q = h('input', { class: 'grow', placeholder: 'Question' });
+  const a = h('input', { class: 'grow', placeholder: 'Answer' });
+  const area = h('div');
+  const add = () => {
+    if (!q.value.trim() || !a.value.trim()) return;
+    save('cards', [...list('cards'), { q: q.value.trim(), a: a.value.trim() }]);
+    q.value = ''; a.value = ''; toast('Card saved');
+  };
+  const study = () => {
+    const deck = list('cards').slice().sort(() => Math.random() - 0.5);
+    if (!deck.length) { area.replaceChildren(h('div', { class: 'muted' }, 'No cards yet. Add one first.')); return; }
+    let i = 0;
+    const show = () => {
+      if (i >= deck.length) { area.replaceChildren(h('div', { class: 'card' }, 'Deck finished.')); return; }
+      const ans = h('div', { class: 'card muted' }, 'Tap "Show answer"');
+      area.replaceChildren(h('div', { class: 'card' }, h('h2', {}, deck[i].q)), ans,
+        h('div', { class: 'row' }, h('button', { onclick: () => { ans.textContent = deck[i].a; ans.classList.remove('muted'); } }, 'Show answer'),
+          h('button', { class: 'primary', onclick: () => { i++; show(); } }, 'Next')));
+    };
+    show();
+  };
+  el.append(h('div', { class: 'row' }, q), h('div', { class: 'row' }, a, h('button', { class: 'primary', onclick: add }, 'Save card')),
+    h('div', { class: 'row' }, h('button', { onclick: study }, 'Study ' + list('cards').length + ' cards')), area);
+}
+
+const CONV = [['km to miles', (x) => x * 0.621371], ['miles to km', (x) => x / 0.621371], ['kg to lbs', (x) => x * 2.20462],
+              ['lbs to kg', (x) => x / 2.20462], ['C to F', (x) => x * 9 / 5 + 32], ['F to C', (x) => (x - 32) * 5 / 9]];
+function renderConverter(el) {
+  const sel = h('select', {}, CONV.map((c, i) => h('option', { value: i }, c[0])));
+  const input = h('input', { type: 'number', step: 'any', placeholder: 'Value', class: 'grow' });
+  const out = h('div', { class: 'big' }, '');
+  const upd = () => { const v = parseFloat(input.value); out.textContent = isNaN(v) ? '' : num(CONV[sel.value][1](v)) + ' ' + CONV[sel.value][0].split(' to ')[1]; };
+  sel.addEventListener('change', upd); input.addEventListener('input', upd);
+  el.append(h('div', { class: 'row' }, sel, input), out);
+}
+
+function renderCalc(el) {
+  const disp = h('input', { class: 'big', style: 'width:100%', placeholder: '0' });
+  const press = (k) => {
+    if (k === 'C') disp.value = '';
+    else if (k === 'DEL') disp.value = disp.value.slice(0, -1);
+    else if (k === '=') {
+      const ex = disp.value.replace(/\s/g, '');
+      if (!/^[0-9+\-*/(). %]+$/.test(ex)) { toast('Invalid expression'); return; }
+      try {
+        const v = Function('"use strict";return (' + ex.replace(/%/g, '/100') + ')')();
+        if (!isFinite(v)) throw new Error('bad');
+        disp.value = String(+v.toFixed(10));
+      } catch (e) { toast('Invalid expression'); }
+    } else disp.value += k;
+  };
+  const keys = ['7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', '0', '.', '(', ')', 'C', 'DEL', '%', '+'];
+  el.append(disp, h('div', { class: 'grid' }, keys.map((k) => h('button', { onclick: () => press(k) }, k))),
+    h('div', { class: 'row' }, h('button', { class: 'primary grow', onclick: () => press('=') }, '=')));
+}
+
+function renderTimer(el) {
+  const mins = h('input', { type: 'number', min: 0, value: 25, class: 'num' });
+  const secs = h('input', { type: 'number', min: 0, max: 59, value: 0, class: 'num' });
+  const disp = h('div', { class: 'big' }, '00:00');
+  let iv = null, end = 0;
+  const fmt = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  const stop = () => { clearInterval(iv); iv = null; };
+  const start = () => {
+    const total = (+mins.value || 0) * 60 + (+secs.value || 0);
+    if (total <= 0) return;
+    stop(); end = Date.now() + total * 1000; disp.textContent = fmt(total);
+    iv = setInterval(() => {
+      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      disp.textContent = fmt(left);
+      if (!left) { stop(); beep(); notify('Timer', 'Time is up!'); }
+    }, 250);
+  };
+  el.append(h('div', { class: 'row' }, mins, 'min', secs, 'sec'), disp,
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: start }, 'Start'), h('button', { onclick: () => { stop(); disp.textContent = '00:00'; } }, 'Stop')));
+}
+
+function renderPassword(el) {
+  const len = h('input', { type: 'number', min: 8, max: 64, value: 16, class: 'num' });
+  const out = h('div', { class: 'big', style: 'font-size:1.3em;word-break:break-all' }, '');
+  const gen = () => { out.textContent = genPassword(Math.min(64, Math.max(8, +len.value || 16))); };
+  const copy = () => { if (!out.textContent) return; (navigator.clipboard ? navigator.clipboard.writeText(out.textContent) : Promise.reject()).then(() => toast('Copied'), () => toast('Copy not available')); };
+  el.append(h('div', { class: 'row' }, 'Length', len, h('button', { class: 'primary', onclick: gen }, 'Generate'), h('button', { onclick: copy }, 'Copy')), out);
+  gen();
+}
+
+function renderJokes(el) {
+  const out = h('div', { class: 'card' }, pick(JOKES));
+  el.append(out, h('button', { class: 'primary', onclick: () => { out.textContent = pick(JOKES); speak(out.textContent); } }, 'Another one'));
+}
+
+function renderText(el) {
+  const area = h('textarea', { placeholder: 'Type or paste text...' });
+  const out = h('div', { class: 'card' });
+  const upd = () => {
+    const t = area.value;
+    out.replaceChildren(h('div', {}, `Words: ${t.trim() ? t.trim().split(/\s+/).length : 0}   Characters: ${t.length}`),
+      h('div', {}, 'Upper: ' + t.toUpperCase()), h('div', {}, 'Lower: ' + t.toLowerCase()),
+      h('div', {}, 'Title: ' + t.replace(/\w\S*/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())),
+      h('div', {}, 'Reversed: ' + Array.from(t).reverse().join('')));
+  };
+  area.addEventListener('input', upd);
+  el.append(area, out);
+  upd();
+}
+
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
+
+function renderSettings(el) {
+  const set = (k, v) => { cfg[k] = v; saveCfg(); applyTheme(); };
+  const aiName = h('input', { value: cfg.ai, class: 'grow' });
+  aiName.addEventListener('change', () => set('ai', aiName.value.trim() || 'Mellisa'));
+  const user = h('input', { value: cfg.user, class: 'grow', placeholder: 'Your name' });
+  user.addEventListener('change', () => set('user', user.value.trim()));
+  const theme = h('select', {}, Object.keys(THEMES).map((t) => h('option', { value: t }, t)));
+  theme.value = cfg.theme;
+  theme.addEventListener('change', () => set('theme', theme.value));
+  const accent = h('input', { type: 'color', value: cfg.accent });
+  accent.addEventListener('input', () => set('accent', accent.value));
+  const size = h('input', { type: 'range', min: 13, max: 22, value: cfg.size });
+  size.addEventListener('input', () => set('size', +size.value));
+  const voice = h('input', { type: 'checkbox' });
+  voice.checked = cfg.voice;
+  voice.addEventListener('change', () => { set('voice', voice.checked); if (voice.checked) speak('Voice is on.'); });
+
+  const pins = h('div', {}, FEATURES.filter((f) => f.id !== 'settings').map((f) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = cfg.pinned.includes(f.id);
+    box.addEventListener('change', () => {
+      cfg.pinned = FEATURES.filter((x) => x.id !== 'settings' && (x.id === f.id ? box.checked : cfg.pinned.includes(x.id))).map((x) => x.id);
+      saveCfg(); buildTiles();
+    });
+    return h('label', { class: 'row' }, box, f.label);
+  }));
+
+  const exportData = () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('mel_')) data[k] = localStorage.getItem(k); }
+    const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })), download: 'mellisa-backup.json' });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const importData = h('input', { type: 'file', accept: 'application/json' });
+  importData.addEventListener('change', () => {
+    const f = importData.files[0];
+    if (!f) return;
+    f.text().then((txt) => {
+      try { const d = JSON.parse(txt); Object.keys(d).forEach((k) => k.startsWith('mel_') && localStorage.setItem(k, d[k])); location.reload(); }
+      catch (e) { toast('Not a valid backup file'); }
+    });
+  });
+  const install = () => {
+    if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; }
+    else toast('Use the browser menu: Install app / Add to Home screen.');
+  };
+  const reset = () => { if (confirm('Delete ALL Mellisa data on this device?')) { Object.keys(localStorage).filter((k) => k.startsWith('mel_')).forEach((k) => localStorage.removeItem(k)); location.reload(); } };
+
+  el.append(
+    h('div', { class: 'card' }, h('h2', {}, 'Look'),
+      h('div', { class: 'row' }, 'AI name', aiName), h('div', { class: 'row' }, 'Your name', user),
+      h('div', { class: 'row' }, 'Theme', theme, 'Accent', accent), h('div', { class: 'row' }, 'Text size', size)),
+    h('div', { class: 'card' }, h('h2', {}, 'Voice'), h('label', { class: 'row' }, voice, 'Speak replies aloud')),
+    h('div', { class: 'card' }, h('h2', {}, 'Dashboard'), h('div', { class: 'muted' }, 'Tick the features to show on the dashboard. The rest stay under More features.'), pins),
+    h('div', { class: 'card' }, h('h2', {}, 'Your data'),
+      h('div', { class: 'muted' }, 'Everything is stored only on this device. Export a backup now and then.'),
+      h('div', { class: 'row' }, h('button', { onclick: exportData }, 'Export backup'), h('button', { class: 'x', onclick: reset }, 'Delete all data')),
+      h('div', { class: 'row' }, 'Import backup', importData)),
+    h('div', { class: 'card' }, h('h2', {}, 'App'), h('button', { class: 'primary', onclick: install }, 'Install app')));
+}
+
+const FEATURES = [
+  { id: 'chat', label: 'Chat', render: renderChat },
+  { id: 'briefing', label: 'Daily briefing', render: renderBriefing },
+  { id: 'notes', label: 'Notes', render: renderNotes },
+  { id: 'todos', label: 'To-do list', render: renderTodos },
+  { id: 'reminders', label: 'Reminders', render: renderReminders },
+  { id: 'expenses', label: 'Expense tracker', render: renderExpenses },
+  { id: 'habits', label: 'Habit tracker', render: renderHabits },
+  { id: 'cards', label: 'Flashcards', render: renderCards },
+  { id: 'converter', label: 'Unit converter', render: renderConverter },
+  { id: 'calc', label: 'Calculator', render: renderCalc },
+  { id: 'timer', label: 'Timer', render: renderTimer },
+  { id: 'password', label: 'Password generator', render: renderPassword },
+  { id: 'jokes', label: 'Jokes', render: renderJokes },
+  { id: 'text', label: 'Text tools', render: renderText },
+  { id: 'settings', label: 'Settings', render: renderSettings }
+];
+
+/* ---------- dashboard ---------- */
+let current = null;
+function openFeature(id) {
+  const f = FEATURES.find((x) => x.id === id);
+  if (!f) return;
+  current = id;
+  document.body.classList.add('open');
+  $('#workTitle').textContent = f.label;
+  const body = $('#workbody');
+  body.replaceChildren();
+  f.render(body);
+}
+function closeFeature() {
+  current = null;
+  document.body.classList.remove('open');
+  $('#workTitle').textContent = '';
+  $('#workbody').replaceChildren(h('div', { class: 'muted' }, 'Pick a feature on the left. It opens here.'));
+  setTimeout(drawCharts, 50);
+}
+function buildTiles() {
+  const shown = FEATURES.filter((f) => f.id !== 'settings' && cfg.pinned.includes(f.id));
+  const hidden = FEATURES.filter((f) => f.id !== 'settings' && !cfg.pinned.includes(f.id));
+  $('#tiles').replaceChildren(...shown.map((f) => h('button', { class: 'tile', onclick: () => openFeature(f.id) }, f.label)));
+  const more = $('#more');
+  more.replaceChildren(h('option', { value: '' }, 'More features...'), ...hidden.map((f) => h('option', { value: f.id }, f.label)));
+  more.style.display = hidden.length ? '' : 'none';
+}
+
+$('#more').addEventListener('change', (e) => { const v = e.target.value; e.target.value = ''; if (v) openFeature(v); });
+$('#back').addEventListener('click', closeFeature);
+$('#gear').addEventListener('click', () => openFeature('settings'));
+$('#editDash').addEventListener('click', () => openFeature('settings'));
+window.addEventListener('resize', () => { clearTimeout(chartTimer); chartTimer = setTimeout(drawCharts, 150); });
+
+/* ---------- reminders loop ---------- */
+function checkReminders() {
+  const now = Date.now(), rs = list('reminders'), due = rs.filter((r) => r.due <= now);
+  if (!due.length) return;
+  save('reminders', rs.filter((r) => r.due > now));
+  due.forEach((r) => notify('Reminder', r.text));
+  if (current === 'reminders') openFeature('reminders');
+}
+setInterval(checkReminders, 10000);
+
+/* ---------- start ---------- */
+applyTheme();
+closeFeature();
+checkReminders();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+if (!cfg.user) {
+  setTimeout(() => {
+    const n = prompt("Hello! I'm " + cfg.ai + ". What's your name?");
+    if (n && n.trim()) { cfg.user = n.trim(); saveCfg(); }
+  }, 400);
+}
+</script>
+</body>
+</html>
